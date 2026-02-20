@@ -30,8 +30,14 @@ cd laravel-inactive-users
 
 ### 2. Copy the environment file
 
+**Mac/Linux:**
 ```bash
 cp .env.example .env
+```
+
+**Windows:**
+```powershell
+copy .env.example .env
 ```
 
 ### 3. Start Docker containers
