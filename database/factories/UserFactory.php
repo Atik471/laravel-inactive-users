@@ -24,11 +24,13 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
+            'name'              => fake()->name(),
+            'email'             => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'password'          => static::$password ??= Hash::make('password'),
+            'remember_token'    => Str::random(10),
+            'last_login_at'     => null,
+            'last_reminded_at'  => null,
         ];
     }
 
@@ -39,6 +41,16 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * State for a user who is inactive (last login more than 7 days ago).
+     */
+    public function inactive(int $daysAgo = 10): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'last_login_at' => now()->subDays($daysAgo),
         ]);
     }
 }
