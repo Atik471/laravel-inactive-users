@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -21,6 +22,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'last_login_at',
+        'last_reminded_at',
     ];
 
     /**
@@ -41,8 +44,18 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'email_verified_at'  => 'datetime',
+            'password'           => 'hashed',
+            'last_login_at'      => 'datetime',
+            'last_reminded_at'   => 'datetime',
         ];
+    }
+
+    /**
+     * Get the reminder logs for this user.
+     */
+    public function reminderLogs(): HasMany
+    {
+        return $this->hasMany(ReminderLog::class);
     }
 }
