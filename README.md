@@ -1,59 +1,144 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel Inactive User Reminder
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Laravel application that automatically detects inactive users and sends them reminder notifications via a queued job system.
 
-## About Laravel
+## How It Works
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Every day, a scheduled command (`users:detect-inactive`) runs automatically
+- It finds users who have not logged in for **7 days** (configurable)
+- A queued job (`SendInactivityReminderJob`) is dispatched for each inactive user
+- The job logs the reminder and records it in the `reminder_logs` table
+- Each user is processed **at most once per day** — duplicates are prevented via `last_reminded_at`
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Requirements
 
-## Learning Laravel
+- Docker & Docker Compose
+- Git
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+---
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Setup Instructions
 
-## Laravel Sponsors
+### 1. Clone the repository
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```bash
+git clone https://github.com/Atik471/laravel-inactive-users.git
+cd laravel-inactive-users
+```
 
-### Premium Partners
+### 2. Copy the environment file
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+```bash
+cp .env.example .env
+```
 
-## Contributing
+### 3. Start Docker containers
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+docker-compose up -d
+```
 
-## Code of Conduct
+### 4. Run migrations and seed test data
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+docker exec laravel_app php artisan migrate --seed
+```
 
-## Security Vulnerabilities
+This creates the following test users:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| User | Last Login | Expected Outcome |
+|---|---|---|
+| Active User | Today | ✅ Skipped |
+| Borderline User | 6 days ago | ✅ Skipped |
+| Inactive User A | 10 days ago | 🔔 Reminded |
+| Inactive User B | 30 days ago | 🔔 Reminded |
+| Never Logged In | Never | 🔔 Reminded |
+| Already Reminded | 15 days ago | ✅ Skipped (reminded today) |
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Configuration
+
+The inactivity period defaults to **7 days** and can be changed in `.env`:
+
+```env
+INACTIVITY_DAYS=7
+```
+
+---
+
+## Running the Scheduler
+
+The scheduler runs `users:detect-inactive` every day at midnight automatically.
+
+**To start the Laravel scheduler in production**, add this single cron entry to your server:
+
+```bash
+* * * * * cd /path-to-your-project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+**To run it manually (for testing):**
+
+```bash
+docker exec laravel_app php artisan users:detect-inactive
+```
+
+**To run the full scheduler loop locally:**
+
+```bash
+docker exec laravel_app php artisan schedule:work
+```
+
+---
+
+## Running the Queue Worker
+
+Jobs are stored in the database queue. Start the worker with:
+
+```bash
+docker exec laravel_app php artisan queue:work
+```
+
+**To process all pending jobs and stop:**
+
+```bash
+docker exec laravel_app php artisan queue:work --stop-when-empty
+```
+
+---
+
+## Checking Logs & Results
+
+**View reminder logs:**
+
+```bash
+docker exec laravel_app tail -f storage/logs/laravel.log
+```
+
+**Count reminder records in the database:**
+
+```bash
+docker exec laravel_app php artisan tinker --execute="echo App\Models\ReminderLog::count() . ' reminder logs';"
+```
+
+**Reset test data to run again:**
+
+```bash
+docker exec laravel_app php artisan tinker --execute="App\Models\User::query()->update(['last_reminded_at' => null]); App\Models\ReminderLog::truncate(); echo 'Reset done.';"
+```
+
+---
+
+## Key Files
+
+| File | Purpose |
+|---|---|
+| `app/Console/Commands/DetectInactiveUsers.php` | Artisan command — finds inactive users & dispatches jobs |
+| `app/Jobs/SendInactivityReminderJob.php` | Queued job — logs reminder & writes to `reminder_logs` |
+| `app/Models/ReminderLog.php` | Eloquent model for reminder records |
+| `config/inactivity.php` | Inactivity period configuration |
+| `database/migrations/2024_01_01_000001_add_columns_to_users_table.php` | Adds `last_login_at` and `last_reminded_at` to users |
+| `database/migrations/2024_01_01_000002_create_reminder_logs_table.php` | Creates `reminder_logs` table |
+| `routes/console.php` | Registers the daily schedule |

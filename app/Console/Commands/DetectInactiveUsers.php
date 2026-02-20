@@ -28,7 +28,7 @@ class DetectInactiveUsers extends Command
      */
     public function handle(): void
     {
-        $inactivityDays = (int) config('app.inactivity_days', 7);
+        $inactivityDays = (int) config('inactivity.days', 7);
         $cutoffDate = Carbon::now()->subDays($inactivityDays);
 
         $this->info("Looking for users inactive for more than {$inactivityDays} days...");
