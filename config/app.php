@@ -123,4 +123,16 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Inactivity Period (Days)
+    |--------------------------------------------------------------------------
+    |
+    | The number of days after which a user is considered inactive. Set the
+    | INACTIVITY_DAYS value in your .env file to override the default of 7.
+    |
+    */
+
+    'inactivity_days' => env('INACTIVITY_DAYS', 7),
+
 ];
