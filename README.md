@@ -46,7 +46,13 @@ copy .env.example .env
 docker-compose up -d
 ```
 
-### 4. Run migrations and seed test data
+### 4. Install PHP dependencies
+
+```bash
+docker exec laravel_app composer install
+```
+
+### 5. Run migrations and seed test data
 
 ```bash
 docker exec laravel_app php artisan migrate --seed
